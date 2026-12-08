@@ -1,0 +1,54 @@
+name: Tests
+
+# Installs each formula from the published tap, as a user would, on both
+# chips. `brew tap` clones with the runner's git, so it also checks that git
+# reads this SHA-256 repository. Pushes made by the update workflow trigger no
+# workflow, so update.yml calls this one after it commits.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  scotfree:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ macos-15, macos-15-intel ]
+    runs-on: ${{ matrix.runner }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - name: Tap
+        run: |
+          git --version
+          brew tap SlightlyFunnyDeal/tap
+          git -C "$(brew --repository SlightlyFunnyDeal/tap)" rev-parse --show-object-format
+
+      - name: Install
+        run: brew install --formula SlightlyFunnyDeal/tap/scotfree
+
+      - name: Check what it installed
+        run: |
+          prefix=$(brew --prefix scotfree)
+          scotfree --version
+          # The window's binary is linked from inside the app, not run: a runner has no display.
+          test "$(readlink -f "$(command -v scotfree-desktop)")" = \
+            "$(readlink -f "$prefix/ScotFree.app/Contents/MacOS/scotfree-desktop")"
+          codesign --verify --deep --strict "$prefix/ScotFree.app"
+          plutil -extract CFBundleIdentifier raw "$prefix/ScotFree.app/Contents/Info.plist" \
+            | grep -qx io.github.slightlyfunnydeal.scotfree
+          test -f "$(brew --prefix)/share/zsh/site-functions/_scotfree"
+          test -f "$(brew --prefix)/etc/bash_completion.d/scotfree"
+          test -f "$(brew --prefix)/share/fish/vendor_completions.d/scotfree.fish"
+          test -f "$prefix/share/man/man1/scotfree.1"
+
+      - name: Test, audit and style
+        run: |
+          brew test SlightlyFunnyDeal/tap/scotfree
+          brew audit --strict --online --formula SlightlyFunnyDeal/tap/scotfree
+          brew style --formula SlightlyFunnyDeal/tap/scotfree

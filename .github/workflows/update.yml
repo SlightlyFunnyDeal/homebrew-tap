@@ -1,0 +1,51 @@
+name: Update
+
+# Moves each formula to its project's latest release: its url and the sha256
+# from the release's .sha256 file.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '40 */4 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      updated: ${{ steps.scotfree.outputs.updated }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Update scotfree
+        id: scotfree
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: SlightlyFunnyDeal/scotfree
+          ASSET: scotfree-universal-apple-darwin.zip
+          FORMULA: Formula/scotfree.rb
+        run: |
+          tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
+          grep -qF "/download/$tag/" "$FORMULA" && exit 0
+          sha=$(gh release download "$tag" --repo "$REPO" --pattern "$ASSET.sha256" --output - | cut -d' ' -f1)
+          test "${#sha}" -eq 64
+          sed -i -E \
+            -e "s|/download/v[^/]+/|/download/$tag/|" \
+            -e "s|^  sha256 \"[0-9a-f]+\"|  sha256 \"$sha\"|" \
+            "$FORMULA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "scotfree ${tag#v}"
+          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" HEAD
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+
+  # A push with the workflow's own token starts no workflow, so test here.
+  test:
+    needs: update
+    if: needs.update.outputs.updated == 'true'
+    uses: ./.github/workflows/tests.yml
