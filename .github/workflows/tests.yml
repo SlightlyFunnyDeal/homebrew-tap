@@ -14,14 +14,16 @@ permissions:
   contents: read
 
 jobs:
-  scotfree:
+  test:
     strategy:
       fail-fast: false
       matrix:
+        formula: [ langdu, scotfree ]
         runner: [ macos-15, macos-15-intel ]
     runs-on: ${{ matrix.runner }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
+      FORMULA: ${{ matrix.formula }}
     steps:
       - name: Tap
         run: |
@@ -30,25 +32,29 @@ jobs:
           git -C "$(brew --repository SlightlyFunnyDeal/tap)" rev-parse --show-object-format
 
       - name: Install
-        run: brew install --formula SlightlyFunnyDeal/tap/scotfree
+        run: brew install --formula "SlightlyFunnyDeal/tap/$FORMULA"
 
       - name: Check what it installed
         run: |
-          prefix=$(brew --prefix scotfree)
-          scotfree --version
-          # The window's binary is linked from inside the app, not run: a runner has no display.
-          test "$(readlink -f "$(command -v scotfree-desktop)")" = \
-            "$(readlink -f "$prefix/ScotFree.app/Contents/MacOS/scotfree-desktop")"
-          codesign --verify --deep --strict "$prefix/ScotFree.app"
-          plutil -extract CFBundleIdentifier raw "$prefix/ScotFree.app/Contents/Info.plist" \
-            | grep -qx io.github.slightlyfunnydeal.scotfree
-          test -f "$(brew --prefix)/share/zsh/site-functions/_scotfree"
-          test -f "$(brew --prefix)/etc/bash_completion.d/scotfree"
-          test -f "$(brew --prefix)/share/fish/vendor_completions.d/scotfree.fish"
-          test -f "$prefix/share/man/man1/scotfree.1"
+          prefix=$(brew --prefix "$FORMULA")
+          app=$(echo "$prefix"/*.app)
+          "$FORMULA" --version
+          # The window's program, asked only for its help: a runner has no display.
+          "$FORMULA-desktop" --help > /dev/null
+          # It runs from inside the app: a link to it there, or a script that starts it.
+          desktop=$(command -v "$FORMULA-desktop")
+          { readlink -f "$desktop"; head -n 2 "$desktop"; } \
+            | grep -aqF "/$(basename "$app")/Contents/MacOS/$FORMULA-desktop"
+          codesign --verify --deep --strict "$app"
+          plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist" \
+            | grep -qx "io.github.slightlyfunnydeal.$FORMULA"
+          test -f "$(brew --prefix)/share/zsh/site-functions/_$FORMULA"
+          test -f "$(brew --prefix)/etc/bash_completion.d/$FORMULA"
+          test -f "$(brew --prefix)/share/fish/vendor_completions.d/$FORMULA.fish"
+          test -f "$prefix/share/man/man1/$FORMULA.1"
 
       - name: Test, audit and style
         run: |
-          brew test SlightlyFunnyDeal/tap/scotfree
-          brew audit --strict --online --formula SlightlyFunnyDeal/tap/scotfree
-          brew style --formula SlightlyFunnyDeal/tap/scotfree
+          brew test "SlightlyFunnyDeal/tap/$FORMULA"
+          brew audit --strict --online --formula "SlightlyFunnyDeal/tap/$FORMULA"
+          brew style --formula "SlightlyFunnyDeal/tap/$FORMULA"

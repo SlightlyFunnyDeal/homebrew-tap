@@ -16,36 +16,47 @@ jobs:
     permissions:
       contents: write
     outputs:
-      updated: ${{ steps.scotfree.outputs.updated }}
+      updated: ${{ steps.formulas.outputs.updated }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Update scotfree
-        id: scotfree
+      # A formula, its project and its zip share a name.
+      - name: Update the formulas
+        id: formulas
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: SlightlyFunnyDeal/scotfree
-          ASSET: scotfree-universal-apple-darwin.zip
-          FORMULA: Formula/scotfree.rb
         run: |
-          tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
-          grep -qF "/download/$tag/" "$FORMULA" && exit 0
-          sha=$(gh release download "$tag" --repo "$REPO" --pattern "$ASSET.sha256" --output - | cut -d' ' -f1)
-          test "${#sha}" -eq 64
-          sed -i -E \
-            -e "s|/download/v[^/]+/|/download/$tag/|" \
-            -e "s|^  sha256 \"[0-9a-f]+\"|  sha256 \"$sha\"|" \
-            "$FORMULA"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -am "scotfree ${tag#v}"
-          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" HEAD
-          echo "updated=true" >> "$GITHUB_OUTPUT"
+          failed=0
+          set +e
+          for formula in Formula/*.rb; do
+            # In a shell of its own, so one that fails leaves the next to update.
+            (
+              set -e
+              name=$(basename "$formula" .rb)
+              repo=SlightlyFunnyDeal/$name
+              tag=$(gh release view --repo "$repo" --json tagName --jq .tagName)
+              grep -qF "/download/$tag/" "$formula" && exit 0
+              sha=$(gh release download "$tag" --repo "$repo" --pattern "$name-universal-apple-darwin.zip.sha256" --output - | cut -d' ' -f1)
+              test "${#sha}" -eq 64
+              sed -i -E \
+                -e "s|/download/v[^/]+/|/download/$tag/|" \
+                -e "s|^  sha256 \"[0-9a-f]+\"|  sha256 \"$sha\"|" \
+                "$formula"
+              git commit -m "$name ${tag#v}" "$formula"
+              git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" HEAD
+              echo "updated=true" >> "$GITHUB_OUTPUT"
+            )
+            failed=$((failed | $?))
+          done
+          exit "$failed"
 
-  # A push with the workflow's own token starts no workflow, so test here.
+  # A push with the workflow's own token starts no workflow, so test here, even
+  # where another formula failed to update.
   test:
     needs: update
-    if: needs.update.outputs.updated == 'true'
+    if: ${{ !cancelled() && needs.update.outputs.updated == 'true' }}
     uses: ./.github/workflows/tests.yml
