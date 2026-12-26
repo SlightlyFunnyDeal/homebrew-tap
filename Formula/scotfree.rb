@@ -1,8 +1,8 @@
 class Scotfree < Formula
   desc "Retirement planner for the terminal and a window"
   homepage "https://github.com/SlightlyFunnyDeal/scotfree"
-  url "https://github.com/SlightlyFunnyDeal/scotfree/releases/download/v1.2.0/scotfree-universal-apple-darwin.zip"
-  sha256 "ffd6da8e7d241ef04301327e1477ef0d02dcc7aff5897f5b2c3dde040522d1f2"
+  url "https://github.com/SlightlyFunnyDeal/scotfree/releases/download/v1.3.0/scotfree-universal-apple-darwin.zip"
+  sha256 "80e3fab7f0c818ebc93490a63298c3fbe72ad081b1790eae8fc21d1bd78b69ca"
   license any_of: ["MIT", "Apache-2.0"]
 
   livecheck do
