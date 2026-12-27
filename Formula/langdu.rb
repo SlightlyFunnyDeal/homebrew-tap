@@ -1,8 +1,8 @@
 class Langdu < Formula
   desc "Chinese reader with a pop-up dictionary and read-aloud voices"
   homepage "https://github.com/SlightlyFunnyDeal/langdu"
-  url "https://github.com/SlightlyFunnyDeal/langdu/releases/download/v0.1.1/langdu-universal-apple-darwin.zip"
-  sha256 "a98a171b847987566eeb22d9d7731cdfe35a090b167966837b32222cc5881ead"
+  url "https://github.com/SlightlyFunnyDeal/langdu/releases/download/v0.2.0/langdu-universal-apple-darwin.zip"
+  sha256 "9c9578cc6b59df74e5cce573c8c817f525d85ac50f198754b2bf096f38d1c685"
   license any_of: ["MIT", "Apache-2.0"]
 
   livecheck do
