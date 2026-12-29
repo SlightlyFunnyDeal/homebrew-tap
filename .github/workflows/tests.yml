@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        formula: [ langdu, scotfree ]
+        formula: [ langdu, sapien, scotfree ]
         runner: [ macos-15, macos-15-intel ]
     runs-on: ${{ matrix.runner }}
     env:
@@ -36,9 +36,11 @@ jobs:
 
       - name: Check what it installed
         run: |
+          "$FORMULA" --version
+          # A program for the terminal and nothing beside it.
+          if [ "$FORMULA" = sapien ]; then exit; fi
           prefix=$(brew --prefix "$FORMULA")
           app=$(echo "$prefix"/*.app)
-          "$FORMULA" --version
           # The window's program, asked only for its help: a runner has no display.
           "$FORMULA-desktop" --help > /dev/null
           # It runs from inside the app: a link to it there, or a script that starts it.
